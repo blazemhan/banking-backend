@@ -9,7 +9,7 @@ management, fraud detection, and OpenAPI (Swagger) documentation.
 ## 🚀 Features
 
 -   🔐 JWT-based Authentication
--   👥 Role-Based Access Control (USER / ADMIN)
+-   👥 Role-Based Access Control (CUSTOMER / ADMIN)
 -   🏦 Account Management
 -   💸 Secure Fund Transfers
 -   📜 Transaction History
@@ -36,13 +36,13 @@ management, fraud detection, and OpenAPI (Swagger) documentation.
 
 src/main/java/com/example/banking
 
--   config/ → Security & OpenAPI configuration\
--   controller/ → REST controllers\
--   service/ → Business logic\
--   repository/ → JPA repositories\
--   entity/ → JPA entities\
--   dto/ → Request & Response DTOs\
--   exception/ → Global exception handling\
+-   config/ → Security & OpenAPI configuration
+-   controller/ → REST controllers
+-   service/ → Business logic
+-   repository/ → JPA repositories
+-   entity/ → JPA entities
+-   dto/ → Request & Response DTOs
+-   exception/ → Global exception handling
 -   security/ → JWT filter & authentication logic
 
 ------------------------------------------------------------------------
@@ -55,11 +55,11 @@ src/main/java/com/example/banking
 
 -   Protected endpoints require:
 
-    Authorization: Bearer `<token>`{=html}
+    Authorization: Bearer `<token>`
 
 -   Roles supported:
 
-    -   USER
+    -   CUSTOMER
     -   ADMIN
 
 ------------------------------------------------------------------------
@@ -114,7 +114,8 @@ http://localhost:8080
 
 POST /v1/api/auth/register\
 POST /v1/api/auth/login\
-POST /v1/api/account/transfer\
+POST /v1/api/accounts/transfer\
+POST /v1/api/accounts/deposit\
 GET /v1/api/transactions
 
 ------------------------------------------------------------------------
