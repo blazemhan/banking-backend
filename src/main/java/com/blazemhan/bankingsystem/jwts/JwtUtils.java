@@ -5,6 +5,7 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 
@@ -15,8 +16,8 @@ import java.util.Map;
 import java.util.function.Function;
 @Component
 public class JwtUtils {
-
-    private String secretKey = null;
+    @Value("${jwt.secret}")
+    private String secretKey;
 
     public String generateToken(User user){
         Map<String, Object> claims = new HashMap<>();
@@ -39,14 +40,14 @@ public class JwtUtils {
 
 
     private SecretKey generateKey() {
-        byte[] keyBytes = Decoders.BASE64URL.decode(getSecretKey());
+        byte[] keyBytes = Decoders.BASE64URL.decode(secretKey);
         return Keys.hmacShaKeyFor(keyBytes);
 
     }
 
-    public String getSecretKey() {
-        return secretKey = "b228632798872de935d11c2b8dfea4ed62cebd8a00b6a988";
-    }
+//    public String getSecretKey() {
+//        return secretKey = "b228632798872de935d11c2b8dfea4ed62cebd8a00b6a988";
+//    }
 
     public boolean isTokenvalid(String token, UserDetails userDetails) {
         String userName = extractUserName(token);

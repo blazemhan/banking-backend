@@ -8,6 +8,7 @@ import com.blazemhan.bankingsystem.enums.AccountType;
 import com.blazemhan.bankingsystem.enums.TransactionType;
 import com.blazemhan.bankingsystem.exception.InsufficientBalanceException;
 import com.blazemhan.bankingsystem.exception.ResourceNotFoundException;
+import com.blazemhan.bankingsystem.exception.UnauthorizedAccountAccessException;
 import com.blazemhan.bankingsystem.exception.UserAlreadyHasAccountException;
 import com.blazemhan.bankingsystem.repository.AccountRepository;
 import com.blazemhan.bankingsystem.repository.TransactionRepository;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -29,10 +31,13 @@ public class AccountService {
     private final UserRepository userRepository;
     private final TransactionRepository transactionRepository;
 
-    public AccountService(AccountRepository accountRepository, UserRepository userRepository, TransactionRepository transactionRepository) {
+
+    public AccountService(AccountRepository accountRepository, UserRepository
+            userRepository, TransactionRepository transactionRepository) {
         this.accountRepository = accountRepository;
         this.userRepository = userRepository;
         this.transactionRepository = transactionRepository;
+
     }
 
 
@@ -52,25 +57,36 @@ public class AccountService {
         accountRepository.save(account);
 
         return new AccountResponse("Account Created Successfully," +
-                " Your new account number is "+ account.getAccountNumber(),
+                " Your new account number is " + account.getAccountNumber(),
                 LocalDateTime.now());
     }
 
+//    private String generateUniqueAccountNumber() {
+//        // Simple generator for demo. In real apps, check DB for duplicates.
+//        return String.valueOf((long) (Math.random() * 9000000000L) + 1000000000L);
+//    }
+
     private String generateUniqueAccountNumber() {
-        // Simple generator for demo. In real apps, check DB for duplicates.
-        return String.valueOf((long) (Math.random() * 9000000000L) + 1000000000L);
+        SecureRandom secureRandom = new SecureRandom();
+        String number;
+        do {
+            long raw = (long) (secureRandom.nextLong() * 9_000_000_000L) + 1_000_000_000L;
+            number = String.valueOf(raw);
+        } while (accountRepository.existsByAccountNumber(number));
+        return number;
     }
 
     @Transactional
-    public TransferResponse transferFunds(TransferRequest request, Authentication auth){
+    public TransferResponse transferFunds(TransferRequest request, Authentication auth) {
 
         String email = auth.getName();
-        User user = userRepository.findByEmail(email).orElseThrow(null);
+        User user = userRepository.findByEmail(email).orElseThrow(()->
+                new ResourceNotFoundException("User Not Found"));
 
         Optional<Account> account = accountRepository.findByUser(user);
         Account source = account.get();
 
-        Account target = accountRepository.findByAccountNumber(request.getDestinationAccount()).orElseThrow(()->
+        Account target = accountRepository.findByAccountNumber(request.getDestinationAccount()).orElseThrow(() ->
                 new ResourceNotFoundException("Account doesn't exist"));
 
         if (source.getAccountNumber()
@@ -79,12 +95,12 @@ public class AccountService {
         }
 
         // 4️⃣ Ensure accounts are active
-        if (!source.getIsActive()||
+        if (!source.getIsActive() ||
                 !target.getIsActive()) {
             throw new IllegalStateException("One of the accounts is not active");
         }
 
-        if(source.getBalance().compareTo(request.getAmount()) < 0){
+        if (source.getBalance().compareTo(request.getAmount()) < 0) {
             throw new InsufficientBalanceException("Insufficient balance");
         }
 
@@ -99,20 +115,20 @@ public class AccountService {
                 .amount(request.getAmount())
                 .sourceAccount(source)
                 .targetAccount(target)
-                .description(request.getDescription() != null ? request.getDescription(): "Transfer")
+                .description(request.getDescription() != null ? request.getDescription() : "Transfer")
                 .timestamp(LocalDateTime.now())
                 .status("SUCCESS")
                 .build();
 
-           Transaction saved =  transactionRepository.save(transaction);
-            return new TransferResponse(
-                    saved.getTransactionId(),
-                    saved.getAmount(),
-                    saved.getStatus(),
-                    saved.getTimestamp(),
-                    source.getAccountNumber(),
-                    target.getAccountNumber()
-            );
+        Transaction saved = transactionRepository.save(transaction);
+        return new TransferResponse(
+                saved.getTransactionId(),
+                saved.getAmount(),
+                saved.getStatus(),
+                saved.getTimestamp(),
+                source.getAccountNumber(),
+                target.getAccountNumber()
+        );
 
 
     }
@@ -126,7 +142,7 @@ public class AccountService {
     @Transactional
     public void deposit(DepositRequest request) {
         Account account = accountRepository.findByAccountNumber(request.getAccountNumber())
-                .orElseThrow(()-> new ResourceNotFoundException("Account not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Account not found"));
 
         BigDecimal currentBalance = account.getBalance();
         BigDecimal newBalance = currentBalance.add(request.getAmount());
@@ -148,18 +164,28 @@ public class AccountService {
 
     }
 
-    public Transaction withdraw(WithdrawRequest request){
-        // 1. Find Account
-        Account account = accountRepository.findByAccountNumber(request.getAccountNumber())
-                .orElseThrow(() -> new ResourceNotFoundException("Account not found"));
+    @Transactional
+    public WithdrawalResponse withdraw(WithdrawRequest request, Authentication authentication) {
 
-        // 2. Validate Funds
+        // Resolve authenticated user and verify they own the account
+        User user = resolveUser(authentication);
+        Account account = resolveAccountByUser(user);
+
+        if (!account.getAccountNumber().equals(request.getAccountNumber())) {
+            throw new UnauthorizedAccountAccessException("You are not authorized to withdraw from this account");
+        }
+
+        if (!account.getIsActive()) {
+            throw new IllegalStateException("Account is inactive");
+        }
+
+
         BigDecimal currentBalance = account.getBalance();
         if (currentBalance.compareTo(request.getAmount()) < 0) {
             throw new InsufficientBalanceException("Insufficient funds for withdrawal");
         }
 
-        // 3. Update Balance
+        // Update Balance
         BigDecimal newBalance = currentBalance.subtract(request.getAmount());
         account.setBalance(newBalance);
         accountRepository.save(account);
@@ -176,29 +202,71 @@ public class AccountService {
                 .status("SUCCESS")
                 .build();
 
-        return transactionRepository.save(transaction);
+        Transaction saved =  transactionRepository.save(transaction);
+         return new WithdrawalResponse(
+                 saved.getTransactionId(),
+                 saved.getStatus(),
+                 saved.getAmount(),
+                 saved.getTimestamp(),
+                 account.getAccountNumber()
+         );
     }
-        public List<AccountDto> getUserAccount(Authentication auth){
+
+    private User resolveUser(Authentication auth) {
+        String email = auth.getName();
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Authenticated user not found"));
+    }
+
+    private Account resolveAccountByUser(User user) {
+        return accountRepository.findByUser(user)
+                .orElseThrow(() -> new ResourceNotFoundException("No account found for this user"));
+    }
+
+    public List<AccountDto> getUserAccount(Authentication auth) {
 
         String email = auth.getName();
-        User user = userRepository.findByEmail(email).orElseThrow(null);
+        User user = userRepository.findByEmail(email).orElseThrow(()->
+                new ResourceNotFoundException("User not found"));
 
         Optional<Account> account = accountRepository.findByUser(user);
         Account acc = account.get();
 
-            AccountDto dto = AccountDto.builder()
-                    .id(acc.getAccountId())
-                    .accountNumber(acc.getAccountNumber())
-                    .balance(acc.getBalance())
-                    .currency(acc.getCurrency())
-                    .type(acc.getAccountType().name())
-                    .createdAt(acc.getCreatedAt().toString())
-                    .build();
+        AccountDto dto = AccountDto.builder()
+                .id(acc.getAccountId())
+                .accountNumber(acc.getAccountNumber())
+                .balance(acc.getBalance())
+                .currency(acc.getCurrency())
+                .type(acc.getAccountType().name())
+                .createdAt(acc.getCreatedAt().toString())
+                .build();
 
-            return List.of(dto);
+        return List.of(dto);
 
 
-        }
+    }
+
+    public UserResponse deactivateAccount(String accountNumber) {
+        Account account = accountRepository.findByAccountNumber(accountNumber).
+                orElseThrow(()-> new ResourceNotFoundException("Account not found"));
+
+            account.setIsActive(false);
+            accountRepository.save(account);
+            return new UserResponse("User account deactivated Successfully",LocalDateTime.now());
+    }
+
+    public List<AccountDto> getAllAccounts() {
+        return accountRepository.findAll().stream()
+                .map(acc -> AccountDto.builder()
+                        .id(acc.getAccountId())
+                        .accountNumber(acc.getAccountNumber())
+                        .balance(acc.getBalance())
+                        .currency(acc.getCurrency())
+                        .type(acc.getAccountType().name())
+                        .createdAt(acc.getCreatedAt().toString())
+                        .build())
+                .toList();
+    }
 
 
 

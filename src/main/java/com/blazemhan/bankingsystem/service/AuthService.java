@@ -5,6 +5,7 @@ import com.blazemhan.bankingsystem.dto.*;
 import com.blazemhan.bankingsystem.entity.User;
 import com.blazemhan.bankingsystem.enums.Role;
 import com.blazemhan.bankingsystem.exception.InvalidCredentialsException;
+import com.blazemhan.bankingsystem.exception.ResourceNotFoundException;
 import com.blazemhan.bankingsystem.jwts.JwtUtils;
 import com.blazemhan.bankingsystem.repository.UserRepository;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Service
 public class AuthService {
@@ -73,5 +75,13 @@ public class AuthService {
 
             }
         }
+    public List<UserDto> getAllUsers() {
+        return userRepository.findAll().stream()
+                .map(UserDto::new)
+                .toList();
+    }
+
+
+
 }
 

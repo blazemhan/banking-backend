@@ -41,7 +41,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         // Skip JWT validation for Swagger endpoints
         if (path.startsWith("/swagger-ui") ||
                 path.startsWith("/v3/api-docs") ||
-                path.startsWith("/api-docs")) {
+                path.startsWith("/webjars") ||
+                path.equals("/swagger-ui.html") ||
+                path.equals("/error") ||
+                path.equals("/v1/api/auth/register") ||
+                path.equals("/v1/api/auth/login")) {
+
             filterChain.doFilter(request, response);
             return;
         }

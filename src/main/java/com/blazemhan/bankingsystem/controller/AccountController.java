@@ -4,10 +4,12 @@ import com.blazemhan.bankingsystem.dto.*;
 import com.blazemhan.bankingsystem.entity.Transaction;
 import com.blazemhan.bankingsystem.entity.User;
 import com.blazemhan.bankingsystem.enums.AccountType;
+import com.blazemhan.bankingsystem.exception.ResourceNotFoundException;
 import com.blazemhan.bankingsystem.repository.UserRepository;
 import com.blazemhan.bankingsystem.service.AccountService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -15,7 +17,7 @@ import java.util.List;
 import java.util.Optional;
 
 @RestController
-@RequestMapping("/api/v1/accounts")
+@RequestMapping("/v1/api/accounts")
 public class AccountController {
 
     private final AccountService accountService;
@@ -29,7 +31,8 @@ public class AccountController {
     public ResponseEntity<AccountResponse> createAccount(Authentication auth){
 
         String email = auth.getName();
-        User user = userRepository.findByEmail(email).orElseThrow(null);
+        User user = userRepository.findByEmail(email).orElseThrow(()->
+                new ResourceNotFoundException("User not found"));
         return ResponseEntity.status(HttpStatus.CREATED).body(accountService.createAccount(user));
 
 
@@ -49,5 +52,15 @@ public class AccountController {
     public ResponseEntity<TransferResponse> transfer(Authentication auth, @RequestBody TransferRequest request){
       //Transaction transaction = accountService.transferFunds(request, auth);
         return ResponseEntity.ok(accountService.transferFunds(request, auth));
+    }
+    @PostMapping("/withdraw")
+    public ResponseEntity<WithdrawalResponse> withdraw(Authentication auth, @RequestBody WithdrawRequest request){
+        return ResponseEntity.ok(accountService.withdraw(request, auth));
+    }
+
+    @GetMapping("/all")
+    @PreAuthorize("hasAuthority('ADMIN')")
+    public ResponseEntity<List<AccountDto>> getAllAccounts(){
+        return ResponseEntity.ok(accountService.getAllAccounts());
     }
 }

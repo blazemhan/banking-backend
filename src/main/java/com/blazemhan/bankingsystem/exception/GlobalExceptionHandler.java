@@ -49,6 +49,9 @@ public class GlobalExceptionHandler {
                         "status", 400
                 ));
     }
-
+    @ExceptionHandler(UnauthorizedAccountAccessException.class)
+    public ResponseEntity<?> handleUnauthorizedAccountAccess(UnauthorizedAccountAccessException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ex.getMessage());
+    }
 
 }

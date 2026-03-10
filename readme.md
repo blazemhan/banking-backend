@@ -89,7 +89,7 @@ http://localhost:8080/swagger-ui/index.html
 
 ### 1️⃣ Clone Repository
 
-git clone https://github.com/yourusername/banking-backend.git cd
+git clone https://github.com/blazemhan/banking-backend.git cd
 banking-backend
 
 ### 2️⃣ Configure Database
@@ -132,11 +132,11 @@ GET /v1/api/transactions
 
 ## 📌 Future Improvements
 
--   Two-Factor Authentication (2FA)\
--   Machine Learning Fraud Detection\
--   Docker Containerization\
--   CI/CD Pipeline\
--   Rate Limiting\
+-   Two-Factor Authentication (2FA)
+-   Machine Learning Fraud Detection
+-   Docker Containerization
+-   CI/CD Pipeline
+-   Rate Limiting
 -   Audit Logging
 
 ------------------------------------------------------------------------
